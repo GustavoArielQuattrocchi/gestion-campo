@@ -344,8 +344,9 @@ export function useOrdenCuraEditor() {
 
       const itemPayload: OrderItem[] = items
         .filter(row => row.producto.trim() || row.ia.trim())
-        .map(row => ({
+        .map((row, index) => ({
           id: '',
+          orden: index,
           producto: row.producto.trim(),
           ia: row.ia.trim(),
           presentacion: row.presentacion.trim(),

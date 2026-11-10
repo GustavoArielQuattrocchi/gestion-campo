@@ -3,6 +3,8 @@ import type { Timestamp } from 'firebase/firestore'
 /** Item de producto dentro de una orden de cura (subcolección `items`). */
 export interface OrderItem {
   id: string
+  /** Índice 0..n-1 en el array filtrado al guardar. Órdenes viejas pueden no tenerlo. */
+  orden?: number
   producto: string
   ia: string
   presentacion: string

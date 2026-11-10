@@ -8,6 +8,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '../../../firebase'
+import { sortItemsByOrden } from '../../../utils/sortItemsByOrden'
 import type {
   OrdenFertilizacion,
   OrdenFertilizacionCreate,
@@ -53,9 +54,14 @@ function mapOrden(id: string, data: DocumentData): OrdenFertilizacion {
   }
 }
 
+function toOptionalOrden(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
 function mapItem(id: string, data: DocumentData): OrdenFertilizacionItem {
   return {
     id,
+    orden: toOptionalOrden(data.orden),
     producto: toStr(data.producto),
     grupo: toStr(data.grupo),
     ia: toStr(data.ia),
@@ -67,8 +73,9 @@ function mapItem(id: string, data: DocumentData): OrdenFertilizacionItem {
   }
 }
 
-function itemToData(item: Omit<OrdenFertilizacionItem, 'id'>): DocumentData {
+function itemToData(item: Omit<OrdenFertilizacionItem, 'id'>, orden: number): DocumentData {
   return {
+    orden,
     producto: item.producto,
     grupo: item.grupo,
     ia: item.ia,
@@ -94,7 +101,7 @@ export async function getOrdenById(ordenId: string): Promise<OrdenFertilizacionW
     throw new Error(`La orden ${ordenId} no existe`)
   }
   const itemsSnap = await getDocs(itemsRef(ordenId))
-  const items = itemsSnap.docs.map(d => mapItem(d.id, d.data()))
+  const items = sortItemsByOrden(itemsSnap.docs.map(d => mapItem(d.id, d.data())))
   return { ...mapOrden(ordenSnap.id, ordenSnap.data()), items }
 }
 
@@ -113,9 +120,9 @@ export async function createOrden(
     updated_at: now,
   })
 
-  for (const item of items) {
-    batch.set(doc(itemsRef(ordenRef.id)), itemToData(item))
-  }
+  items.forEach((item, index) => {
+    batch.set(doc(itemsRef(ordenRef.id)), itemToData(item, item.orden ?? index))
+  })
 
   await batch.commit()
   return ordenRef.id
@@ -151,9 +158,9 @@ export async function updateOrdenConItems(
   for (const itemDoc of existing.docs) {
     batch.delete(itemDoc.ref)
   }
-  for (const item of items) {
-    batch.set(doc(itemsRef(ordenId)), itemToData(item))
-  }
+  items.forEach((item, index) => {
+    batch.set(doc(itemsRef(ordenId)), itemToData(item, item.orden ?? index))
+  })
   await batch.commit()
 }
 

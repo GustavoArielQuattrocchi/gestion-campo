@@ -326,8 +326,9 @@ export function useOrdenFertilizacionEditor() {
 
       const itemPayload: OrdenFertilizacionItem[] = items
         .filter(row => row.producto.trim() || row.ia.trim())
-        .map(row => ({
+        .map((row, index) => ({
           id: '',
+          orden: index,
           producto: row.producto.trim(),
           grupo: row.grupo.trim(),
           ia: row.ia.trim(),

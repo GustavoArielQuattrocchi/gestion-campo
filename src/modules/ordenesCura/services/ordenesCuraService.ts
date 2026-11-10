@@ -11,6 +11,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '../../../firebase'
+import { sortItemsByOrden } from '../../../utils/sortItemsByOrden'
 import type {
   OrdenCura,
   OrdenCuraCreate,
@@ -64,9 +65,14 @@ function mapOrden(id: string, data: DocumentData): OrdenCura {
   }
 }
 
+function toOptionalOrden(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
 function mapItem(id: string, data: DocumentData): OrderItem {
   return {
     id,
+    orden: toOptionalOrden(data.orden),
     producto: toStr(data.producto),
     ia: toStr(data.ia),
     presentacion: toStr(data.presentacion),
@@ -77,8 +83,9 @@ function mapItem(id: string, data: DocumentData): OrderItem {
 }
 
 /** Campos persistibles de un item (sin `id`, que lo genera Firestore). */
-function itemToData(item: Omit<OrderItem, 'id'>): DocumentData {
+function itemToData(item: Omit<OrderItem, 'id'>, orden: number): DocumentData {
   return {
+    orden,
     producto: item.producto,
     ia: item.ia,
     presentacion: item.presentacion,
@@ -124,10 +131,10 @@ export async function createOrden(
     updated_at: now,
   })
 
-  for (const item of items) {
+  items.forEach((item, index) => {
     const itemRef = doc(itemsRef(ordenRef.id))
-    batch.set(itemRef, itemToData(item))
-  }
+    batch.set(itemRef, itemToData(item, item.orden ?? index))
+  })
 
   await batch.commit()
   return ordenRef.id
@@ -163,9 +170,9 @@ export async function updateOrdenConItems(
   for (const itemDoc of existing.docs) {
     batch.delete(itemDoc.ref)
   }
-  for (const item of items) {
-    batch.set(doc(itemsRef(ordenId)), itemToData(item))
-  }
+  items.forEach((item, index) => {
+    batch.set(doc(itemsRef(ordenId)), itemToData(item, item.orden ?? index))
+  })
   await batch.commit()
 }
 
@@ -202,10 +209,10 @@ export async function deleteOrden(ordenId: string): Promise<void> {
   await batch.commit()
 }
 
-/** Lista los items de una orden. */
+/** Lista los items de una orden, ordenados por el campo `orden` (cliente). */
 export async function getItemsByOrden(ordenId: string): Promise<OrderItem[]> {
   const snap = await getDocs(itemsRef(ordenId))
-  return snap.docs.map(d => mapItem(d.id, d.data()))
+  return sortItemsByOrden(snap.docs.map(d => mapItem(d.id, d.data())))
 }
 
 /**
@@ -221,9 +228,9 @@ export async function replaceOrdenItems(
   for (const itemDoc of existing.docs) {
     batch.delete(itemDoc.ref)
   }
-  for (const item of items) {
-    batch.set(doc(itemsRef(ordenId)), itemToData(item))
-  }
+  items.forEach((item, index) => {
+    batch.set(doc(itemsRef(ordenId)), itemToData(item, item.orden ?? index))
+  })
   await batch.commit()
 }
 
@@ -232,7 +239,7 @@ export async function addItem(
   ordenId: string,
   item: Omit<OrderItem, 'id'>,
 ): Promise<string> {
-  const ref = await addDoc(itemsRef(ordenId), itemToData(item))
+  const ref = await addDoc(itemsRef(ordenId), itemToData(item, item.orden ?? 0))
   return ref.id
 }
 
