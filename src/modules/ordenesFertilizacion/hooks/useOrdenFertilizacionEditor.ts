@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Timestamp } from 'firebase/firestore'
 import { useAuth } from '../../../providers/AuthProvider'
-import { getOrdenes as getOrdenesCura } from '../../ordenesCura/services/ordenesCuraService'
 import {
   createProductoExtra,
   deleteProducto,
@@ -12,7 +11,6 @@ import {
 } from '../../ordenesCura/services/catalogoService'
 import { findProductoCatalogo, catalogoDesdeArchivo } from '../../../data/agroQuimicos'
 import { canonicalizarProducto, formatDosisHaCanon } from '../../../data/productoCatalogoAlias'
-import type { OrdenNumeroRef } from '../../ordenesCura/utils/ocNumber'
 import { generateOrdenNumber } from '../../ordenesCura/utils/ocNumber'
 import { parseLeadingNumber } from '../../ordenesCura/utils/factor'
 import type {
@@ -128,7 +126,6 @@ export function useOrdenFertilizacionEditor() {
   const [form, setForm] = useState<OrdenFormState>(emptyForm)
   const [items, setItems] = useState<ItemRow[]>(() => [emptyRow()])
   const [ordenes, setOrdenes] = useState<OrdenFertilizacion[]>([])
-  const [codigosCura, setCodigosCura] = useState<OrdenNumeroRef[]>([])
   const [catalogo, setCatalogo] = useState<ProductoCatalogo[]>(() => catalogoDesdeArchivo())
   const [listadoOpen, setListadoOpen] = useState(false)
   const [catalogoOpen, setCatalogoOpen] = useState(false)
@@ -140,11 +137,8 @@ export function useOrdenFertilizacionEditor() {
   const [banner, setBanner] = useState<Banner>(null)
 
   const codigosNumero = useMemo(
-    () => [
-      ...codigosCura,
-      ...ordenes.map(orden => ({ codigo: orden.of, finca: orden.finca })),
-    ],
-    [codigosCura, ordenes],
+    () => ordenes.map(orden => ({ codigo: orden.of, finca: orden.finca })),
+    [ordenes],
   )
 
   const refreshOrdenes = useCallback(async () => {
@@ -153,15 +147,6 @@ export function useOrdenFertilizacionEditor() {
     setOrdenes(data)
     return data
   }, [userId])
-
-  const refreshCodigosCura = useCallback(async () => {
-    try {
-      const data = await getOrdenesCura()
-      setCodigosCura(data.map(orden => ({ codigo: orden.oc, finca: orden.finca })))
-    } catch (err) {
-      console.error('[OrdenesFertilizacion] No se pudieron leer las curas para el número:', err)
-    }
-  }, [])
 
   const refreshCatalogo = useCallback(async () => {
     const data = await getCatalogo()
@@ -185,8 +170,7 @@ export function useOrdenFertilizacionEditor() {
         text: 'No se pudo cargar el catálogo de productos. Verificá las reglas de Firestore.',
       })
     })
-    void refreshCodigosCura()
-  }, [ready, userId, refreshOrdenes, refreshCatalogo, refreshCodigosCura])
+  }, [ready, userId, refreshOrdenes, refreshCatalogo])
 
   const setField = useCallback(
     (field: keyof Omit<OrdenFormState, 'id'>, value: string) => {
@@ -372,7 +356,7 @@ export function useOrdenFertilizacionEditor() {
         catalogo,
       )
 
-      await Promise.all([refreshOrdenes(), refreshCatalogo(), refreshCodigosCura()])
+      await Promise.all([refreshOrdenes(), refreshCatalogo()])
       setBanner({ type: 'success', text: `Orden ${form.of} guardada.` })
     } catch (err) {
       console.error('[OrdenesFertilizacion] Error al guardar:', err)
@@ -384,7 +368,7 @@ export function useOrdenFertilizacionEditor() {
       savingRef.current = false
       setSaving(false)
     }
-  }, [readOnly, userId, user?.email, form, items, catalogo, refreshOrdenes, refreshCatalogo, refreshCodigosCura])
+  }, [readOnly, userId, user?.email, form, items, catalogo, refreshOrdenes, refreshCatalogo])
 
   const abrirOrden = useCallback(async (ordenId: string) => {
     try {
@@ -427,7 +411,7 @@ export function useOrdenFertilizacionEditor() {
       if (!ok) return
       try {
         await deleteOrden(ordenId)
-        await Promise.all([refreshOrdenes(), refreshCodigosCura()])
+        await refreshOrdenes()
         if (form.id === ordenId) {
           setReadOnly(false)
           setForm(emptyForm())
@@ -439,7 +423,7 @@ export function useOrdenFertilizacionEditor() {
         setBanner({ type: 'error', text: 'No se pudo eliminar la orden.' })
       }
     },
-    [refreshOrdenes, refreshCodigosCura, form.id, ordenes],
+    [refreshOrdenes, form.id, ordenes],
   )
 
   const eliminarProducto = useCallback(

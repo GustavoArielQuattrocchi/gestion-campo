@@ -18,9 +18,8 @@ import {
 } from '../services/catalogoService'
 import { findProductoCatalogo, catalogoDesdeArchivo } from '../../../data/agroQuimicos'
 import { canonicalizarProducto, formatDosisHaCanon } from '../../../data/productoCatalogoAlias'
-import { getOrdenes as getOrdenesFertilizacion } from '../../ordenesFertilizacion/services/ordenesFertilizacionService'
 import type { OrdenCura, OrdenCuraCreate, OrderItem } from '../types'
-import { generateOrdenNumber, type OrdenNumeroRef } from '../utils/ocNumber'
+import { generateOrdenNumber } from '../utils/ocNumber'
 import { computeDosisMaquinada, computeFactor, parseLeadingNumber } from '../utils/factor'
 import { createOrdenPdfBlob, downloadPdfBlob, exportOrdenCsv, ordenGuardadaToExport, type ItemExport, type OrdenExport } from '../utils/export'
 
@@ -121,7 +120,6 @@ export function useOrdenCuraEditor() {
   const [form, setForm] = useState<OrdenFormState>(emptyForm)
   const [items, setItems] = useState<ItemRow[]>(() => [emptyRow()])
   const [ordenes, setOrdenes] = useState<OrdenCura[]>([])
-  const [codigosFertilizacion, setCodigosFertilizacion] = useState<OrdenNumeroRef[]>([])
   const [catalogo, setCatalogo] = useState<ProductoCatalogo[]>(() => catalogoDesdeArchivo())
   const [listadoOpen, setListadoOpen] = useState(false)
   const [catalogoOpen, setCatalogoOpen] = useState(false)
@@ -133,11 +131,8 @@ export function useOrdenCuraEditor() {
   const [banner, setBanner] = useState<Banner>(null)
 
   const codigosNumero = useMemo(
-    () => [
-      ...ordenes.map(orden => ({ codigo: orden.oc, finca: orden.finca })),
-      ...codigosFertilizacion,
-    ],
-    [ordenes, codigosFertilizacion],
+    () => ordenes.map(orden => ({ codigo: orden.oc, finca: orden.finca })),
+    [ordenes],
   )
 
   const factor = useMemo(
@@ -151,15 +146,6 @@ export function useOrdenCuraEditor() {
     setOrdenes(data)
     return data
   }, [userId])
-
-  const refreshCodigosFertilizacion = useCallback(async () => {
-    try {
-      const data = await getOrdenesFertilizacion()
-      setCodigosFertilizacion(data.map(orden => ({ codigo: orden.of, finca: orden.finca })))
-    } catch (err) {
-      console.error('[OrdenesCura] No se pudieron leer las fertilizaciones para el número:', err)
-    }
-  }, [])
 
   const refreshCatalogo = useCallback(async () => {
     const data = await getCatalogo()
@@ -183,8 +169,7 @@ export function useOrdenCuraEditor() {
         text: 'No se pudo cargar el catálogo de productos. Verificá las reglas de Firestore.',
       })
     })
-    void refreshCodigosFertilizacion()
-  }, [ready, userId, refreshOrdenes, refreshCatalogo, refreshCodigosFertilizacion])
+  }, [ready, userId, refreshOrdenes, refreshCatalogo])
 
   // Recalcula dosis maquinada de cada fila cuando cambia el factor (no en solo lectura).
   useEffect(() => {
@@ -388,7 +373,7 @@ export function useOrdenCuraEditor() {
         catalogo,
       )
 
-      await Promise.all([refreshOrdenes(), refreshCatalogo(), refreshCodigosFertilizacion()])
+      await Promise.all([refreshOrdenes(), refreshCatalogo()])
       setBanner({ type: 'success', text: `Orden ${form.oc} guardada.` })
     } catch (err) {
       console.error('[OrdenesCura] Error al guardar:', err)
@@ -397,7 +382,7 @@ export function useOrdenCuraEditor() {
       savingRef.current = false
       setSaving(false)
     }
-  }, [readOnly, userId, user?.email, form, items, catalogo, refreshOrdenes, refreshCatalogo, refreshCodigosFertilizacion])
+  }, [readOnly, userId, user?.email, form, items, catalogo, refreshOrdenes, refreshCatalogo])
 
   const abrirOrden = useCallback(async (ordenId: string) => {
     try {
@@ -444,7 +429,7 @@ export function useOrdenCuraEditor() {
       if (!ok) return
       try {
         await deleteOrden(ordenId)
-        await Promise.all([refreshOrdenes(), refreshCodigosFertilizacion()])
+        await refreshOrdenes()
         if (form.id === ordenId) {
           setReadOnly(false)
           setForm(emptyForm())
@@ -456,7 +441,7 @@ export function useOrdenCuraEditor() {
         setBanner({ type: 'error', text: 'No se pudo eliminar la orden.' })
       }
     },
-    [refreshOrdenes, refreshCodigosFertilizacion, form.id, ordenes],
+    [refreshOrdenes, form.id, ordenes],
   )
 
   const eliminarProducto = useCallback(

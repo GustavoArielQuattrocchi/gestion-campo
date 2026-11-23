@@ -10,11 +10,17 @@ export interface OrdenOcRef {
   finca: string
 }
 
-/** Entero final de un código OC- u OF- de esa finca y año, o null si no corresponde. */
-function secuenciaCompartida(codigo: string, fincaKey: string, year: number): number | null {
+/** Entero final de un código del prefijo dado para esa finca y año, o null si no corresponde. */
+function secuenciaDelPrefijo(
+  codigo: string,
+  prefix: OrdenNumeroPrefix,
+  fincaKey: string,
+  year: number,
+): number | null {
   const trimmed = codigo.trim()
-  if (!trimmed.startsWith('OC-') && !trimmed.startsWith('OF-')) return null
-  const body = trimmed.slice(3)
+  const head = `${prefix}-`
+  if (!trimmed.startsWith(head)) return null
+  const body = trimmed.slice(head.length)
   const tail = `${fincaKey}-${year}-`
   if (!body.startsWith(tail)) return null
   const n = Number.parseInt(body.slice(tail.length), 10)
@@ -23,8 +29,8 @@ function secuenciaCompartida(codigo: string, fincaKey: string, year: number): nu
 
 /**
  * Próximo número `{prefijo}-{FINCA}-{AAAA}-{NNNN}`.
- * El entero se comparte por finca y año entre órdenes de cura (OC) y de
- * fertilización (OF): se ignora el prefijo y se usa el máximo + 1.
+ * El entero es independiente por prefijo (OC u OF), finca y año:
+ * solo cuenta códigos del mismo prefijo; el siguiente es max + 1.
  */
 export function generateOrdenNumber(
   existing: OrdenNumeroRef[],
@@ -40,7 +46,7 @@ export function generateOrdenNumber(
 
   for (const orden of existing) {
     if (orden.finca.trim() !== fincaKey) continue
-    const n = secuenciaCompartida(orden.codigo, fincaKey, year)
+    const n = secuenciaDelPrefijo(orden.codigo, prefix, fincaKey, year)
     if (n !== null && n > max) max = n
   }
 
@@ -48,8 +54,7 @@ export function generateOrdenNumber(
 }
 
 /**
- * Próximo N° de OC. Si `existing` incluye códigos OF de la misma finca y año,
- * entran en el mismo correlativo.
+ * Próximo N° de OC. Solo considera códigos OC de la misma finca y año.
  */
 export function generateOcNumber(
   existing: OrdenOcRef[],
