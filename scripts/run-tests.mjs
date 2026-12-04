@@ -43,6 +43,7 @@ const testFiles = [
   'src/utils/aplicacionFitosanitaria.test.ts',
   'src/modules/aplicacionesFitosanitarias/utils/exportTurnosExcel.test.ts',
   'functions/src/asesorOrdenes.test.ts',
+  'src/features/asesorIA/speechVoice.test.ts',
 ]
 
 const outDir = mkdtempSync(join(tmpdir(), 'gestion-campo-tests-'))

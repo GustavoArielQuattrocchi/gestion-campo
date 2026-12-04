@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { transcribirAudio } from './asesorIaService'
+import { pickSpanishVoice, SPEECH_RATE } from './speechVoice'
 import { AsesorIaError } from './types'
 
 interface SpeechAlternative {
@@ -113,6 +114,7 @@ export function useAsesorVoice({ onTranscript }: VoiceOptions) {
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const sessionRef = useRef(0)
+  const speakGen = useRef(0)
   const onTranscriptRef = useRef(onTranscript)
 
   useEffect(() => {
@@ -330,6 +332,7 @@ export function useAsesorVoice({ onTranscript }: VoiceOptions) {
   }, [finishRecording, listening, startListening, stopListening, transcribing])
 
   const stopSpeaking = useCallback(() => {
+    speakGen.current += 1
     window.speechSynthesis?.cancel()
     setSpeaking(false)
   }, [])
@@ -340,23 +343,45 @@ export function useAsesorVoice({ onTranscript }: VoiceOptions) {
       setVoiceError('Este navegador no puede leer en voz alta.')
       return
     }
+    const generation = ++speakGen.current
     window.speechSynthesis.cancel()
     const spoken = textForSpeech(text).trim()
     if (!spoken) {
       setSpeaking(false)
       return
     }
-    const utterance = new SpeechSynthesisUtterance(spoken)
-    utterance.lang = 'es-AR'
-    utterance.rate = 1
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-    setSpeaking(true)
-    window.speechSynthesis.speak(utterance)
+
+    let started = false
+    const start = () => {
+      if (started || generation !== speakGen.current) return
+      started = true
+      window.speechSynthesis.removeEventListener('voiceschanged', start)
+      const voice = pickSpanishVoice(window.speechSynthesis.getVoices())
+      const utterance = new SpeechSynthesisUtterance(spoken)
+      utterance.rate = SPEECH_RATE
+      utterance.lang = voice?.lang || 'es-AR'
+      if (voice) utterance.voice = voice
+      utterance.onend = () => {
+        if (generation === speakGen.current) setSpeaking(false)
+      }
+      utterance.onerror = () => {
+        if (generation === speakGen.current) setSpeaking(false)
+      }
+      setSpeaking(true)
+      window.speechSynthesis.speak(utterance)
+    }
+
+    if (window.speechSynthesis.getVoices().length > 0) {
+      start()
+      return
+    }
+    window.speechSynthesis.addEventListener('voiceschanged', start)
+    window.setTimeout(start, 400)
   }, [])
 
   useEffect(() => () => {
     sessionRef.current += 1
+    speakGen.current += 1
     recognitionRef.current?.abort()
     const recorder = recorderRef.current
     if (recorder && recorder.state !== 'inactive') {
