@@ -7,8 +7,11 @@ import { verifyAdmin } from './auth'
 import { resolveFechaToken } from './dates'
 import { canonicalFinca } from './fincas'
 import { formatPartes, WRITER_SYSTEM, writerUserPrompt } from './formatAnswer'
+import { formatOrdenes, type OrdenConsultaVista } from './formatOrdenes'
 import { DEFAULT_GEMINI_MODEL, geminiGenerate, geminiTranscribe, type GeminiTurn } from './gemini'
 import { interpretSystemPrompt, interpretUserPrompt, parseInterpretJson, type InterpretOutcome } from './interpret'
+import { resolveOrdenFilters } from './ordenFilters'
+import { queryOrdenes } from './queryOrdenes'
 import { queryPartes } from './queryPartes'
 import { redact, truncate } from './text'
 import {
@@ -43,7 +46,7 @@ const ALLOWED_ORIGINS = [
   'https://gestion-campo-ffe2d.firebaseapp.com',
 ]
 
-const UNSUPPORTED_ANSWER = 'En esta versión solo puedo consultar tareas y partes de labores. Preguntame qué se está haciendo o qué se terminó.'
+const UNSUPPORTED_ANSWER = 'Puedo consultar labores y órdenes de cura o fertilización. No puedo crear, editar ni borrar.'
 
 const REGION = 'southamerica-east1'
 
@@ -137,6 +140,12 @@ function resolveFilters(raw: RawFilters, now = new Date()): ResolvedFilters {
   }
 }
 
+function contarOrdenes(vista: OrdenConsultaVista): number {
+  if (vista.mode === 'detalle') return 1
+  if (vista.mode === 'listado' || vista.mode === 'varias' || vista.mode === 'producto') return vista.ordenes.length
+  return 0
+}
+
 function historyTurns(conversation: ConversationTurn[]): GeminiTurn[] {
   return conversation.slice(-6).map(turn => ({
     role: turn.role === 'assistant' ? 'model' : 'user',
@@ -158,7 +167,7 @@ async function interpretWithRetry(
         model,
         system: interpretSystemPrompt(),
         json: true,
-        maxOutputTokens: 300,
+        maxOutputTokens: 450,
         turns: [
           ...historyTurns(conversation),
           { role: 'user', text: interpretUserPrompt(message) },
@@ -284,6 +293,33 @@ export const asesorIa = onRequest(
           intent: 'no_soportado',
           filters: EMPTY_FILTERS,
           data: [],
+          links: [],
+        })
+        return
+      }
+
+      if (interpreted.kind === 'ordenes') {
+        const ordenFilters = resolveOrdenFilters(interpreted.filters)
+        const vista = await queryOrdenes(getFirestore(), ordenFilters)
+        const formatted = formatOrdenes(vista)
+        logger.info('asesorIa resultado', {
+          intent: 'consultar_ordenes',
+          tipo: ordenFilters.tipo,
+          encontrados: contarOrdenes(vista),
+        })
+        res.json({
+          answer: formatted.answer,
+          intent: 'consultar_ordenes',
+          filters: {
+            fecha: ordenFilters.rango?.desde ?? null,
+            finca: ordenFilters.finca,
+            cuartel: null,
+            estado: null,
+            responsable: null,
+            tipo_tarea: null,
+          },
+          data: [],
+          links: formatted.links,
         })
         return
       }
@@ -303,6 +339,7 @@ export const asesorIa = onRequest(
         intent: 'consultar_tareas',
         filters,
         data: rows,
+        links: [],
       })
     } catch (error) {
       const apiKey = process.env.GEMINI_API_KEY ?? ''

@@ -2,6 +2,7 @@ import { auth } from '../../firebase'
 import {
   AsesorIaError,
   type AsesorFilters,
+  type AsesorLink,
   type AsesorResponse,
   type AsesorRow,
   type AsesorTurn,
@@ -69,6 +70,26 @@ function parseRow(value: unknown): AsesorRow | null {
   }
 }
 
+function isOrdenHref(href: string): boolean {
+  return /^\/ordenes-de-(cura|fertilizacion)\?orden=[A-Za-z0-9_-]{1,128}$/.test(href)
+}
+
+function parseLinks(value: unknown): AsesorLink[] {
+  if (value == null) return []
+  if (!Array.isArray(value)) throw new AsesorIaError('El asesor respondió con un formato inválido.')
+  const links: AsesorLink[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.label !== 'string' || typeof item.href !== 'string') {
+      throw new AsesorIaError('El asesor respondió con un formato inválido.')
+    }
+    const label = item.label.trim()
+    const href = item.href.trim()
+    if (!label || !isOrdenHref(href)) continue
+    links.push({ label, href })
+  }
+  return links
+}
+
 function parseResponse(payload: unknown): AsesorResponse {
   if (!isRecord(payload) || typeof payload.answer !== 'string' || !payload.answer.trim()) {
     throw new AsesorIaError('El asesor respondió con un formato inválido.')
@@ -93,6 +114,7 @@ function parseResponse(payload: unknown): AsesorResponse {
     intent: payload.intent,
     filters,
     data,
+    links: parseLinks(payload.links),
   }
 }
 

@@ -21,11 +21,17 @@ export interface AsesorRow {
   fecha: string
 }
 
+export interface AsesorLink {
+  label: string
+  href: string
+}
+
 export interface AsesorResponse {
   answer: string
   intent: string
   filters: AsesorFilters
   data: AsesorRow[]
+  links: AsesorLink[]
 }
 
 export class AsesorIaError extends Error {

@@ -50,3 +50,19 @@ export const EMPTY_FILTERS: ResolvedFilters = {
   responsable: null,
   tipo_tarea: null,
 }
+
+export type OrdenTipoFiltro = 'oc' | 'of' | 'ambas'
+
+/** Filtros de órdenes que devolvió el modelo, ya validados (fecha todavía simbólica). */
+export interface RawOrdenFilters {
+  tipo: OrdenTipoFiltro | null
+  finca: string | null
+  fecha: 'hoy' | 'ayer' | 'este_mes' | 'este_ano' | string | null
+  numero: string | null
+  producto: string | null
+}
+
+export const ORDEN_LIST_LIMIT = 30
+export const ORDEN_RANGE_LIMIT = 80
+export const ORDEN_SCAN_LIMIT = 150
+export const ORDEN_PRODUCT_LIMIT = 30

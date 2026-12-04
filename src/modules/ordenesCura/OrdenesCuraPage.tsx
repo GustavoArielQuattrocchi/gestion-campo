@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { useOrdenCuraEditor } from './hooks/useOrdenCuraEditor'
 import OrdenCuraForm from './components/OrdenCuraForm'
@@ -9,6 +10,16 @@ import './ordenesCura.css'
 
 export default function OrdenesCuraPage() {
   const editor = useOrdenCuraEditor()
+  const [searchParams] = useSearchParams()
+  const ordenParam = searchParams.get('orden')
+  const openedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!editor.listo || !ordenParam || !/^[A-Za-z0-9_-]{1,128}$/.test(ordenParam)) return
+    if (openedRef.current === ordenParam) return
+    openedRef.current = ordenParam
+    void editor.abrirOrden(ordenParam)
+  }, [editor.listo, editor.abrirOrden, ordenParam])
 
   return (
     <div className="oc-app">

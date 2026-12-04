@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { Loader2, Mic, Send, Sparkles, Square, Volume2, X } from 'lucide-react'
 import { consultarAsesor } from './asesorIaService'
-import { AsesorIaError, type AsesorTurn } from './types'
+import { AsesorIaError, type AsesorLink, type AsesorTurn } from './types'
 import { useAsesorVoice } from './useAsesorVoice'
 
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+  links?: AsesorLink[]
 }
 
 const CERES_GREETING = 'Hola, soy Ceres, ¿en qué te puedo ayudar?'
@@ -95,7 +97,12 @@ export default function AsesorIaPanel() {
     try {
       const result = await consultarAsesor(message, prior)
       if (epoch !== chatEpoch.current) return
-      setMessages(current => [...current, { id: nextId(), role: 'assistant', content: result.answer }])
+      setMessages(current => [...current, {
+        id: nextId(),
+        role: 'assistant',
+        content: result.answer,
+        links: result.links,
+      }])
       voice.speak(result.answer)
     } catch (error) {
       if (epoch !== chatEpoch.current) return
@@ -116,7 +123,7 @@ export default function AsesorIaPanel() {
         <header className="asesor-ia-header">
           <div>
             <h2 id={titleId}>Asesor IA</h2>
-            <p>Consultas sobre partes de labores</p>
+            <p>Consultas sobre labores y órdenes</p>
           </div>
           <div className="asesor-ia-header-actions">
             <button
@@ -141,12 +148,21 @@ export default function AsesorIaPanel() {
         <div className="asesor-ia-log" ref={listRef}>
           {messages.length === 0 && !processing ? (
             <p className="asesor-ia-empty">
-              Preguntame qué se está haciendo hoy, qué terminamos ayer o qué hay pendiente en una finca.
+              Preguntame qué se está haciendo hoy, qué terminamos ayer, qué órdenes hay en una finca o en qué orden se usó un producto.
             </p>
           ) : null}
           {messages.map(message => (
             <div key={message.id} className={`asesor-ia-bubble asesor-ia-bubble--${message.role}`}>
               {message.content}
+              {message.links && message.links.length > 0 ? (
+                <div className="asesor-ia-links">
+                  {message.links.map(link => (
+                    <Link key={link.href} to={link.href} className="asesor-ia-link">
+                      Abrir {link.label}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ))}
           {processing ? (

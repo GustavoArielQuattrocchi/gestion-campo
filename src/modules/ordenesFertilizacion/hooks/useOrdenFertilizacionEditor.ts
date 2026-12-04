@@ -500,7 +500,10 @@ export function useOrdenFertilizacionEditor() {
     exportOrdenCsv(data.orden, data.items)
   }, [buildExport])
 
+  const listo = ready && Boolean(userId)
+
   return {
+    listo,
     form,
     items,
     ordenes,

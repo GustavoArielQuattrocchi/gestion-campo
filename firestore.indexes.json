@@ -110,6 +110,22 @@
         { "fieldPath": "cuadroIds", "arrayConfig": "CONTAINS" },
         { "fieldPath": "fechaInicio", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "ordenesCura",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "finca", "order": "ASCENDING" },
+        { "fieldPath": "fecha", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "ordenesFertilizacion",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "finca", "order": "ASCENDING" },
+        { "fieldPath": "fecha", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
