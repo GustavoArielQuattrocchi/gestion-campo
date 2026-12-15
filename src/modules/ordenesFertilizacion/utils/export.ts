@@ -51,11 +51,11 @@ const TABLE_COLS = [
   { key: 'producto', label: 'Producto', w: 30 },
   { key: 'grupo', label: 'Grupo', w: 16 },
   { key: 'ia', label: 'Ing. activo', w: 24 },
-  { key: 'presentacion', label: 'Pres.', w: 14 },
+  { key: 'presentacion', label: 'Unidad', w: 18 },
   { key: 'dosis_ha', label: 'Dosis/ha', w: 18 },
   { key: 'superficie', label: 'Superficie', w: 22 },
   { key: 'dosis_aplicacion', label: 'Dosis/aplic.', w: 24 },
-  { key: 'obs', label: 'Observaciones', w: 34 },
+  { key: 'obs', label: 'Observaciones', w: 30 },
 ] as const
 
 function safeName(of: string): string {
@@ -400,7 +400,7 @@ export function exportOrdenCsv(orden: OrdenExport, items: ItemExport[]): void {
     ['Responsable', orden.responsable],
     ['Cuartel/Lote', orden.cuartel],
     [],
-    ['Producto', 'Grupo', 'Ing. Activo', 'Pres.', 'Dosis/ha', 'Superficie (ha)', 'Dosis/aplicación', 'Observaciones'],
+    ['Producto', 'Grupo', 'Ing. Activo', 'Unidad', 'Dosis/ha', 'Superficie (ha)', 'Dosis/aplicación', 'Observaciones'],
     ...items.map(item => [
       item.producto,
       item.grupo,

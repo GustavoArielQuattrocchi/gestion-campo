@@ -51,7 +51,7 @@ async function loadJsPdf() {
 const TABLE_COLS = [
   { key: 'producto', label: 'Producto', w: 42 },
   { key: 'ia', label: 'Ing. activo', w: 34 },
-  { key: 'presentacion', label: 'Pres.', w: 18 },
+  { key: 'presentacion', label: 'Unidad', w: 18 },
   { key: 'dosis_ha', label: 'Dosis/ha', w: 22 },
   { key: 'dosis_maquinada', label: 'Dosis/maq', w: 22 },
   { key: 'obs', label: 'Observaciones', w: 32 },
@@ -425,7 +425,7 @@ export function exportOrdenCsv(orden: OrdenExport, items: ItemExport[]): void {
     ['Aplicación (L/ha)', orden.volAplicacion],
     ['Cuartel/Lote', orden.cuartel],
     [],
-    ['Producto', 'Ing. Activo', 'Pres.', 'Dosis/ha', 'Dosis/Maq', 'Obs.'],
+    ['Producto', 'Ing. Activo', 'Unidad', 'Dosis/ha', 'Dosis/Maq', 'Obs.'],
     ...items.map(item => [
       item.producto,
       item.ia,

@@ -236,7 +236,7 @@ export default function OrdenCuraForm({
                 <th style={{ minWidth: 140 }}>Producto</th>
                 <th style={{ minWidth: 110 }}>Grupo</th>
                 <th style={{ minWidth: 120 }}>Ing. Activo</th>
-                <th style={{ minWidth: 80 }}>Pres.</th>
+                <th style={{ minWidth: 80 }}>Unidad</th>
                 <th style={{ minWidth: 80 }}>Dosis/ha</th>
                 <th style={{ minWidth: 80 }}>Dosis/Maq</th>
                 <th style={{ minWidth: 140 }}>Obs</th>
