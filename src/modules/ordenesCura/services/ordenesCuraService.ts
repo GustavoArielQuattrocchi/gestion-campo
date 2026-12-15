@@ -1,5 +1,6 @@
 import {
   addDoc,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -12,6 +13,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../../firebase'
 import { sortItemsByOrden } from '../../../utils/sortItemsByOrden'
+import { mapModificaciones } from '../utils/modificaciones'
 import type {
   OrdenCura,
   OrdenCuraCreate,
@@ -47,6 +49,7 @@ function mapOrden(id: string, data: DocumentData): OrdenCura {
     id,
     owner_id: toStr(data.owner_id),
     owner_email: toStr(data.owner_email),
+    modificaciones: mapModificaciones(data.modificaciones),
     oc: toStr(data.oc),
     fecha: toTs(data.fecha),
     finca: toStr(data.finca),
@@ -127,6 +130,7 @@ export async function createOrden(
 
   batch.set(ordenRef, {
     ...data,
+    modificaciones: [],
     created_at: now,
     updated_at: now,
   })
@@ -148,6 +152,7 @@ export async function updateOrdenConItems(
   ordenId: string,
   data: Partial<OrdenCura>,
   items: OrderItem[],
+  modificadoPor: string,
 ): Promise<void> {
   const existing = await getDocs(itemsRef(ordenId))
   const {
@@ -155,17 +160,22 @@ export async function updateOrdenConItems(
     created_at: _createdAt,
     owner_id: _ownerId,
     owner_email: _ownerEmail,
+    modificaciones: _modificaciones,
     ...rest
   } = data
   void _id
   void _createdAt
   void _ownerId
   void _ownerEmail
+  void _modificaciones
 
+  const now = Timestamp.now()
+  const email = modificadoPor.trim()
   const batch = writeBatch(db)
   batch.update(doc(db, ORDENES_COLLECTION, ordenId), {
     ...rest,
-    updated_at: Timestamp.now(),
+    updated_at: now,
+    ...(email ? { modificaciones: arrayUnion({ email, at: now }) } : {}),
   })
   for (const itemDoc of existing.docs) {
     batch.delete(itemDoc.ref)
@@ -186,12 +196,14 @@ export async function updateOrden(
     created_at: _createdAt,
     owner_id: _ownerId,
     owner_email: _ownerEmail,
+    modificaciones: _modificaciones,
     ...rest
   } = data
   void _id
   void _createdAt
   void _ownerId
   void _ownerEmail
+  void _modificaciones
   await updateDoc(doc(db, ORDENES_COLLECTION, ordenId), {
     ...rest,
     updated_at: Timestamp.now(),

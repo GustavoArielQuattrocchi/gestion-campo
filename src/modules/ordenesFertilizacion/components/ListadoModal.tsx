@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { OrdenFertilizacion } from '../types'
+import { formatModificacion } from '../../ordenesCura/utils/modificaciones'
 import { formatOwnerLabel } from '../../ordenesCura/utils/ownerLabel'
 
 interface Props {
@@ -35,7 +36,7 @@ export default function ListadoModal({
     return ordenes.filter(o => {
       if (filtroFinca !== 'todas' && o.finca !== filtroFinca) return false
       if (!term) return true
-      return [o.of, o.finca, o.cultivo, o.owner_email, formatFecha(o)].some(v =>
+      return [o.of, o.finca, o.cultivo, o.owner_email, formatFecha(o), ...o.modificaciones.map(m => m.email)].some(v =>
         v.toLowerCase().includes(term),
       )
     })
@@ -46,7 +47,7 @@ export default function ListadoModal({
       <div className="oc-sheet">
         <h3>Órdenes anteriores</h3>
         <p className="oc-muted">
-          Historial compartido entre cuentas @salentein.com. Filtrá por finca, abrí para ver o
+          Historial compartido entre cuentas @salentein.com. Filtrá por finca, abrí para modificar o
           descargá el PDF. Eliminar no se puede deshacer.
         </p>
         <div className="oc-listado-filters">
@@ -68,7 +69,7 @@ export default function ListadoModal({
             <input
               className="oc-input"
               type="text"
-              placeholder="N° OF, fecha, cultivo o quien cargó..."
+              placeholder="N° OF, fecha, cultivo, quien cargó o quien modificó..."
               value={q}
               onChange={e => setQ(e.target.value)}
             />
@@ -86,13 +87,14 @@ export default function ListadoModal({
                 <th>Finca</th>
                 <th>Cultivo</th>
                 <th>Cargó</th>
+                <th>Modificó</th>
                 <th>Acción</th>
               </tr>
             </thead>
             <tbody>
               {filtradas.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="oc-empty">
+                  <td colSpan={7} className="oc-empty">
                     Sin órdenes
                   </td>
                 </tr>
@@ -105,13 +107,26 @@ export default function ListadoModal({
                     <td>{orden.cultivo || '—'}</td>
                     <td>{formatOwnerLabel(orden.owner_email)}</td>
                     <td>
+                      {orden.modificaciones.length === 0 ? (
+                        '—'
+                      ) : (
+                        <ul className="oc-mod-list">
+                          {orden.modificaciones.map((mod, index) => (
+                            <li key={`${mod.email}-${mod.at.toMillis()}-${index}`}>
+                              {formatModificacion(mod)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td>
                       <div className="oc-listado-actions">
                         <button
                           type="button"
                           className="oc-btn oc-btn--small oc-btn--slate"
                           onClick={() => onVer(orden.id)}
                         >
-                          Ver
+                          Editar
                         </button>
                         <button
                           type="button"

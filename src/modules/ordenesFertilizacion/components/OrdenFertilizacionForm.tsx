@@ -7,6 +7,7 @@ import {
   TECNICO_OPTIONS,
 } from '../../ordenesCura/constants'
 import { AGRO_CATEGORIAS, findProductoCatalogo, groupCatalogo } from '../../../data/agroQuimicos'
+import HistorialModificaciones from '../../ordenesCura/components/HistorialModificaciones'
 import type { ItemField, ItemRow, OrdenFormState } from '../hooks/useOrdenFertilizacionEditor'
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
   items: ItemRow[]
   catalogo: ProductoCatalogo[]
   readOnly: boolean
-  onField: (field: keyof Omit<OrdenFormState, 'id'>, value: string) => void
+  onField: (field: keyof Omit<OrdenFormState, 'id' | 'modificaciones'>, value: string) => void
   onItemChange: (localId: string, field: ItemField, value: string) => void
   onAddItem: () => void
   onRemoveItem: (localId: string) => void
@@ -47,14 +48,17 @@ export default function OrdenFertilizacionForm({
                 <div className="oc-hint">
                   {readOnly
                     ? 'Orden guardada · solo lectura. Usá Nueva para cargar otra orden.'
-                    : form.finca ? (
-                      <>
-                        Auto: <strong>{form.of || '—'}</strong>
-                      </>
-                    ) : (
-                      'Seleccioná una finca para generar el N° OF'
-                    )}
+                    : form.id
+                      ? 'Podés modificar esta orden. El número no cambia.'
+                      : form.finca ? (
+                        <>
+                          Auto: <strong>{form.of || '—'}</strong>
+                        </>
+                      ) : (
+                        'Seleccioná una finca para generar el N° OF'
+                      )}
                 </div>
+                {form.id ? <HistorialModificaciones modificaciones={form.modificaciones} /> : null}
               </div>
               <div>
                 <label>Fecha</label>

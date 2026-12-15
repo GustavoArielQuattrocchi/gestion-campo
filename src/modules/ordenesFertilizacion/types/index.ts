@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
+import type { OrdenModificacion } from '../../ordenesCura/utils/modificaciones'
 
 /** Item de producto dentro de una orden de fertilización (subcolección `items`). */
 export interface OrdenFertilizacionItem {
@@ -20,6 +21,8 @@ export interface OrdenFertilizacion {
   id: string
   owner_id: string
   owner_email: string
+  /** Cada guardado posterior al alta. Vacío si nadie la editó. */
+  modificaciones: OrdenModificacion[]
   of: string
   fecha: Timestamp
   finca: string
@@ -33,7 +36,10 @@ export interface OrdenFertilizacion {
   updated_at: Timestamp
 }
 
-export type OrdenFertilizacionCreate = Omit<OrdenFertilizacion, 'id' | 'created_at' | 'updated_at'>
+export type OrdenFertilizacionCreate = Omit<
+  OrdenFertilizacion,
+  'id' | 'created_at' | 'updated_at' | 'modificaciones'
+>
 
 export interface OrdenFertilizacionWithItems extends OrdenFertilizacion {
   items: OrdenFertilizacionItem[]

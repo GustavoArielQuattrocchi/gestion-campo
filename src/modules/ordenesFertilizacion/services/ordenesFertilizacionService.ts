@@ -1,4 +1,5 @@
 import {
+  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -9,6 +10,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../../firebase'
 import { sortItemsByOrden } from '../../../utils/sortItemsByOrden'
+import { mapModificaciones } from '../../ordenesCura/utils/modificaciones'
 import type {
   OrdenFertilizacion,
   OrdenFertilizacionCreate,
@@ -40,6 +42,7 @@ function mapOrden(id: string, data: DocumentData): OrdenFertilizacion {
     id,
     owner_id: toStr(data.owner_id),
     owner_email: toStr(data.owner_email),
+    modificaciones: mapModificaciones(data.modificaciones),
     of: toStr(data.of),
     fecha: toTs(data.fecha),
     finca: toStr(data.finca),
@@ -116,6 +119,7 @@ export async function createOrden(
 
   batch.set(ordenRef, {
     ...data,
+    modificaciones: [],
     created_at: now,
     updated_at: now,
   })
@@ -136,6 +140,7 @@ export async function updateOrdenConItems(
   ordenId: string,
   data: Partial<OrdenFertilizacion>,
   items: OrdenFertilizacionItem[],
+  modificadoPor: string,
 ): Promise<void> {
   const existing = await getDocs(itemsRef(ordenId))
   const {
@@ -143,17 +148,22 @@ export async function updateOrdenConItems(
     created_at: _createdAt,
     owner_id: _ownerId,
     owner_email: _ownerEmail,
+    modificaciones: _modificaciones,
     ...rest
   } = data
   void _id
   void _createdAt
   void _ownerId
   void _ownerEmail
+  void _modificaciones
 
+  const now = Timestamp.now()
+  const email = modificadoPor.trim()
   const batch = writeBatch(db)
   batch.update(doc(db, ORDENES_COLLECTION, ordenId), {
     ...rest,
-    updated_at: Timestamp.now(),
+    updated_at: now,
+    ...(email ? { modificaciones: arrayUnion({ email, at: now }) } : {}),
   })
   for (const itemDoc of existing.docs) {
     batch.delete(itemDoc.ref)

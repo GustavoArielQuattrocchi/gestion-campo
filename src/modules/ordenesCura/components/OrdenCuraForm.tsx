@@ -8,6 +8,7 @@ import {
 } from '../constants'
 import { AGRO_CATEGORIAS, findProductoCatalogo, groupCatalogo } from '../../../data/agroQuimicos'
 import { formatFactor } from '../utils/factor'
+import HistorialModificaciones from './HistorialModificaciones'
 import type { ItemField, ItemRow, OrdenFormState } from '../hooks/useOrdenCuraEditor'
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   factor: number | null
   catalogo: ProductoCatalogo[]
   readOnly: boolean
-  onField: (field: keyof Omit<OrdenFormState, 'id'>, value: string) => void
+  onField: (field: keyof Omit<OrdenFormState, 'id' | 'modificaciones'>, value: string) => void
   onItemChange: (localId: string, field: ItemField, value: string) => void
   onAddItem: () => void
   onRemoveItem: (localId: string) => void
@@ -50,14 +51,17 @@ export default function OrdenCuraForm({
               <div className="oc-hint">
                 {readOnly
                   ? 'Orden guardada · solo lectura. Usá Nueva para cargar otra receta.'
-                  : form.finca ? (
-                    <>
-                      Auto: <strong>{form.oc || '—'}</strong>
-                    </>
-                  ) : (
-                    'Seleccioná una finca para generar el N° OC'
-                  )}
+                  : form.id
+                    ? 'Podés modificar esta orden. El número no cambia.'
+                    : form.finca ? (
+                      <>
+                        Auto: <strong>{form.oc || '—'}</strong>
+                      </>
+                    ) : (
+                      'Seleccioná una finca para generar el N° OC'
+                    )}
               </div>
+              {form.id ? <HistorialModificaciones modificaciones={form.modificaciones} /> : null}
             </div>
             <div>
               <label>Fecha</label>

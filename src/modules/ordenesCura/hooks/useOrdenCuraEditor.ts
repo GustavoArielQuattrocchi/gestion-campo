@@ -18,7 +18,10 @@ import {
 } from '../services/catalogoService'
 import { findProductoCatalogo, catalogoDesdeArchivo } from '../../../data/agroQuimicos'
 import { canonicalizarProducto, formatDosisHaCanon } from '../../../data/productoCatalogoAlias'
+import { corregirUnidadSolmix, esSolmixOSolks } from '../../../data/unidadSolmix'
 import type { OrdenCura, OrdenCuraCreate, OrderItem } from '../types'
+import type { OrdenModificacion } from '../utils/modificaciones'
+import { corregirUnidadesSolmixGuardadas } from '../services/corregirUnidadSolmix'
 import { generateOrdenNumber } from '../utils/ocNumber'
 import { computeDosisMaquinada, computeFactor, parseLeadingNumber } from '../utils/factor'
 import { createOrdenPdfBlob, downloadPdfBlob, exportOrdenCsv, ordenGuardadaToExport, type ItemExport, type OrdenExport } from '../utils/export'
@@ -38,6 +41,7 @@ export interface OrdenFormState {
   vol_aplicacion: string
   cuartel: string
   indicaciones: string
+  modificaciones: OrdenModificacion[]
 }
 
 export interface ItemRow {
@@ -110,6 +114,7 @@ function emptyForm(): OrdenFormState {
     vol_aplicacion: '',
     cuartel: '',
     indicaciones: '',
+    modificaciones: [],
   }
 }
 
@@ -169,25 +174,30 @@ export function useOrdenCuraEditor() {
         text: 'No se pudo cargar el catálogo de productos. Verificá las reglas de Firestore.',
       })
     })
+    corregirUnidadesSolmixGuardadas()
+      .then(changed => {
+        if (changed > 0) return refreshOrdenes()
+      })
+      .catch(err => {
+        console.error('[OrdenesCura] No se pudo corregir la unidad de SolMix/SolKS:', err)
+      })
   }, [ready, userId, refreshOrdenes, refreshCatalogo])
 
-  // Recalcula dosis maquinada de cada fila cuando cambia el factor (no en solo lectura).
-  useEffect(() => {
-    if (readOnly) return
-    setItems(prev =>
-      prev.map(row => ({
-        ...row,
-        dosis_maquinada: computeDosisMaquinada(row.dosis_ha, factor, row.presentacion),
-      })),
-    )
-  }, [factor, readOnly])
-
   const setField = useCallback(
-    (field: keyof Omit<OrdenFormState, 'id'>, value: string) => {
+    (field: keyof Omit<OrdenFormState, 'id' | 'modificaciones'>, value: string) => {
       setForm(prev => {
         const next = { ...prev, [field]: value }
         if (field === 'finca' && !prev.id) {
           next.oc = value.trim() ? generateOrdenNumber(codigosNumero, value.trim(), 'OC') : ''
+        }
+        if (field === 'vol_maquinaria' || field === 'vol_aplicacion') {
+          const nextFactor = computeFactor(Number(next.vol_maquinaria), Number(next.vol_aplicacion))
+          setItems(rows =>
+            rows.map(row => ({
+              ...row,
+              dosis_maquinada: computeDosisMaquinada(row.dosis_ha, nextFactor, row.presentacion),
+            })),
+          )
         }
         return next
       })
@@ -217,7 +227,7 @@ export function useOrdenCuraEditor() {
               next.producto = match.nombre
               next.ia = match.ia
               next.categoria = match.categoria
-              next.presentacion = canon.presentacion
+              next.presentacion = esSolmixOSolks(match.nombre) ? 'L' : canon.presentacion
               next.dosis_ha = formatDosisHaCanon(next.dosis_ha, canon)
               if (match.dosis_ha && !next.dosis_ha.trim()) next.dosis_ha = match.dosis_ha
               if (canon.dosisMaquinada) next.dosis_maquinada = canon.dosisMaquinada
@@ -353,8 +363,15 @@ export function useOrdenCuraEditor() {
         return
       }
 
+      const email = user?.email ?? ''
       if (form.id) {
-        await updateOrdenConItems(form.id, data, itemPayload)
+        await updateOrdenConItems(form.id, data, itemPayload, email)
+        if (email) {
+          setForm(prev => ({
+            ...prev,
+            modificaciones: [...prev.modificaciones, { email, at: Timestamp.now() }],
+          }))
+        }
       } else {
         const newId = await createOrden(data, itemPayload)
         setForm(prev => ({ ...prev, id: newId }))
@@ -387,7 +404,7 @@ export function useOrdenCuraEditor() {
   const abrirOrden = useCallback(async (ordenId: string) => {
     try {
       const orden = await getOrdenById(ordenId)
-      setReadOnly(true)
+      setReadOnly(false)
       setForm({
         id: orden.id,
         oc: orden.oc,
@@ -403,6 +420,7 @@ export function useOrdenCuraEditor() {
         vol_aplicacion: orden.vol_aplicacion ? String(orden.vol_aplicacion) : '',
         cuartel: orden.cuartel,
         indicaciones: orden.indicaciones,
+        modificaciones: orden.modificaciones,
       })
       setItems(
         orden.items.length > 0
@@ -412,7 +430,7 @@ export function useOrdenCuraEditor() {
       setListadoOpen(false)
       setBanner({
         type: 'success',
-        text: `Estás viendo ${orden.oc} (solo lectura). Usá Nueva para cargar otra receta.`,
+        text: `Estás editando ${orden.oc}. El número no cambia.`,
       })
     } catch (err) {
       console.error('[OrdenesCura] Error al abrir la orden:', err)
@@ -566,13 +584,18 @@ function itemToRow(item: OrderItem, catalogo: ProductoCatalogo[]): Omit<ItemRow,
     },
     catalogo,
   )
+  const unidad = corregirUnidadSolmix({
+    producto: canon.nombre,
+    presentacion: canon.presentacion,
+    dosisMaquinada: canon.dosisMaquinada || item.dosis_maquinada,
+  })
   return {
     producto: canon.nombre,
     categoria: findProductoCatalogo(catalogo, canon.nombre)?.categoria ?? '',
     ia: canon.ia || item.ia,
-    presentacion: canon.presentacion,
+    presentacion: unidad.presentacion,
     dosis_ha: formatDosisHaCanon(item.dosis_ha, canon),
-    dosis_maquinada: canon.dosisMaquinada || item.dosis_maquinada,
+    dosis_maquinada: unidad.dosisMaquinada || item.dosis_maquinada,
     obs: item.obs,
   }
 }

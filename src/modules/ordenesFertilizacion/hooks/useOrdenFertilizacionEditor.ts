@@ -11,6 +11,9 @@ import {
 } from '../../ordenesCura/services/catalogoService'
 import { findProductoCatalogo, catalogoDesdeArchivo } from '../../../data/agroQuimicos'
 import { canonicalizarProducto, formatDosisHaCanon } from '../../../data/productoCatalogoAlias'
+import { corregirUnidadSolmix, esSolmixOSolks } from '../../../data/unidadSolmix'
+import { corregirUnidadesSolmixGuardadas } from '../../ordenesCura/services/corregirUnidadSolmix'
+import type { OrdenModificacion } from '../../ordenesCura/utils/modificaciones'
 import { generateOrdenNumber } from '../../ordenesCura/utils/ocNumber'
 import { parseLeadingNumber } from '../../ordenesCura/utils/factor'
 import type {
@@ -46,6 +49,7 @@ export interface OrdenFormState {
   responsable: string
   cuartel: string
   indicaciones: string
+  modificaciones: OrdenModificacion[]
 }
 
 export interface ItemRow {
@@ -116,6 +120,7 @@ function emptyForm(): OrdenFormState {
     responsable: '',
     cuartel: '',
     indicaciones: '',
+    modificaciones: [],
   }
 }
 
@@ -170,10 +175,17 @@ export function useOrdenFertilizacionEditor() {
         text: 'No se pudo cargar el catálogo de productos. Verificá las reglas de Firestore.',
       })
     })
+    corregirUnidadesSolmixGuardadas()
+      .then(changed => {
+        if (changed > 0) return refreshOrdenes()
+      })
+      .catch(err => {
+        console.error('[OrdenesFertilizacion] No se pudo corregir la unidad de SolMix/SolKS:', err)
+      })
   }, [ready, userId, refreshOrdenes, refreshCatalogo])
 
   const setField = useCallback(
-    (field: keyof Omit<OrdenFormState, 'id'>, value: string) => {
+    (field: keyof Omit<OrdenFormState, 'id' | 'modificaciones'>, value: string) => {
       setForm(prev => {
         const next = { ...prev, [field]: value }
         if (field === 'finca' && !prev.id) {
@@ -206,7 +218,7 @@ export function useOrdenFertilizacionEditor() {
               next.producto = match.nombre
               next.ia = match.ia
               next.grupo = match.categoria
-              next.presentacion = canon.presentacion
+              next.presentacion = esSolmixOSolks(match.nombre) ? 'L' : canon.presentacion
               next.dosis_ha = formatDosisHaCanon(next.dosis_ha, canon)
               if (match.dosis_ha && !next.dosis_ha.trim()) next.dosis_ha = match.dosis_ha
             } else if (!value.trim()) {
@@ -336,8 +348,15 @@ export function useOrdenFertilizacionEditor() {
         return
       }
 
+      const email = user?.email ?? ''
       if (form.id) {
-        await updateOrdenConItems(form.id, data, itemPayload)
+        await updateOrdenConItems(form.id, data, itemPayload, email)
+        if (email) {
+          setForm(prev => ({
+            ...prev,
+            modificaciones: [...prev.modificaciones, { email, at: Timestamp.now() }],
+          }))
+        }
       } else {
         const newId = await createOrden(data, itemPayload)
         setForm(prev => ({ ...prev, id: newId }))
@@ -373,7 +392,7 @@ export function useOrdenFertilizacionEditor() {
   const abrirOrden = useCallback(async (ordenId: string) => {
     try {
       const orden = await getOrdenById(ordenId)
-      setReadOnly(true)
+      setReadOnly(false)
       setForm({
         id: orden.id,
         of: orden.of,
@@ -385,6 +404,7 @@ export function useOrdenFertilizacionEditor() {
         responsable: orden.responsable,
         cuartel: orden.cuartel,
         indicaciones: orden.indicaciones,
+        modificaciones: orden.modificaciones,
       })
       setItems(
         orden.items.length > 0
@@ -394,7 +414,7 @@ export function useOrdenFertilizacionEditor() {
       setListadoOpen(false)
       setBanner({
         type: 'success',
-        text: `Estás viendo ${orden.of} (solo lectura). Usá Nueva para cargar otra orden.`,
+        text: `Estás editando ${orden.of}. El número no cambia.`,
       })
     } catch (err) {
       console.error('[OrdenesFertilizacion] Error al abrir la orden:', err)
@@ -555,7 +575,10 @@ function itemToRow(
     producto: canon.nombre,
     grupo,
     ia: canon.ia || item.ia,
-    presentacion: canon.presentacion,
+    presentacion: corregirUnidadSolmix({
+      producto: canon.nombre,
+      presentacion: canon.presentacion,
+    }).presentacion,
     dosis_ha: dosisHa,
     superficie: item.superficie,
     dosis_aplicacion: computeDosisAplicacion(dosisHa, item.superficie),

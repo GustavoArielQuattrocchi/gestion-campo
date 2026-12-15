@@ -60,9 +60,9 @@ export const AGRO_QUIMICOS: Record<AgroCategoria, AgroQuimico[]> = {
   ],
   Fertilizante: [
     { id: 25, name: 'Fosfato monoamónico (NPK 18-46-0)', description: 'Fertilizante', activeprinciple: 'Fosfato monoamónico', UM: 'kg', management: 'Convencional', dosis_ha: '' },
-    { id: 26, name: 'SolMix (NPK 28-0-0-5,2S)', description: 'Fertilizante', activeprinciple: 'Nitrógeno + azufre', UM: 'kg', management: 'Convencional', dosis_ha: '' },
+    { id: 26, name: 'SolMix (NPK 28-0-0-5,2S)', description: 'Fertilizante', activeprinciple: 'Nitrógeno + azufre', UM: 'L', management: 'Convencional', dosis_ha: '' },
     { id: 27, name: 'Oasi Bio', description: 'Fertilizante', activeprinciple: 'Aminoácidos', UM: 'L', management: 'Orgánico', dosis_ha: '' },
-    { id: 28, name: 'SolKS (NPK 0-0-25-17S)', description: 'Fertilizante', activeprinciple: 'Potasio + azufre', UM: 'kg', management: 'Convencional', dosis_ha: '' },
+    { id: 28, name: 'SolKS (NPK 0-0-25-17S)', description: 'Fertilizante', activeprinciple: 'Potasio + azufre', UM: 'L', management: 'Convencional', dosis_ha: '' },
     { id: 29, name: 'Sulfato de amonio (NPK 21-0-0)', description: 'Fertilizante', activeprinciple: 'Sulfato de amonio', UM: 'kg', management: 'Convencional', dosis_ha: '' },
     { id: 30, name: 'Nutri 106 V (9-0-9)', description: 'Fertilizante', activeprinciple: 'NPK 9-0-9', UM: 'kg', management: 'Convencional', dosis_ha: '' },
     { id: 31, name: 'Nutri 264 (25-0-0-3,2S)', description: 'Fertilizante', activeprinciple: 'NPK 25-0-0 + 3,2% S', UM: 'kg', management: 'Convencional', dosis_ha: '' },
