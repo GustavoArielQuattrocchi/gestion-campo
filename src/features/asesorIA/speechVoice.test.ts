@@ -18,9 +18,28 @@ describe('voz de Ceres', () => {
     assert.equal(chosen?.name, 'Microsoft Dalia Online (Natural)')
   })
 
-  it('elige Google español si no hay una voz natural', () => {
+  it('elige una voz femenina antes que una masculina natural o que Google', () => {
+    const chosen = pickSpanishVoice([
+      { name: 'Microsoft Alonso Online (Natural)', lang: 'es-MX' },
+      { name: 'Microsoft Pablo - Spanish (Spain)', lang: 'es-ES' },
+      { name: 'Google español', lang: 'es-ES' },
+      { name: 'Microsoft Helena Desktop', lang: 'es-ES' },
+    ])
+    assert.equal(chosen?.name, 'Microsoft Helena Desktop')
+  })
+
+  it('entre voces femeninas sigue prefiriendo la natural', () => {
     const chosen = pickSpanishVoice([
       { name: 'Microsoft Helena Desktop', lang: 'es-ES' },
+      { name: 'Microsoft Elvira Online (Natural)', lang: 'es-ES' },
+      { name: 'Microsoft Laura Desktop', lang: 'es-ES' },
+    ])
+    assert.equal(chosen?.name, 'Microsoft Elvira Online (Natural)')
+  })
+
+  it('elige Google español si no hay una voz femenina reconocida', () => {
+    const chosen = pickSpanishVoice([
+      { name: 'Microsoft Pablo - Spanish (Spain)', lang: 'es-ES' },
       { name: 'Google español', lang: 'es-US' },
     ])
     assert.equal(chosen?.name, 'Google español')
